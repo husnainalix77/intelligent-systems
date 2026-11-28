@@ -1,76 +1,91 @@
-# A* Path Planning
+# A* Pathfinding Visualizer
 
-Interactive A* pathfinding on a 2D occupancy grid (up to 500 × 500), with a Tkinter + Matplotlib GUI, a headless mode for scripts, and a benchmark mode.
+An interactive Python tool that runs and animates the **A\*** search algorithm on a square occupancy grid, from 5 × 5 up to 500 × 500 cells. It is part of the *Intelligent Systems Lab* (Lab 1, Grid Path Planning with A\* and D\* Lite) at the University of Engineering & Technology, Lahore.
 
-## Overview
-A* finds the lowest-cost path from a start cell to a goal cell around obstacles. It is the standard *offline* planner: it searches once on a known map and returns a path. This implementation also shows the search live (open / explored cells) so the behaviour of the algorithm can be seen, not only its result.
+![A* path found on a 20 × 20 grid](images/02_path_found_20x20.png)
 
-## How it works
-- Each cell has `g(n)` (cost from start) and `h(n)` (heuristic estimate to goal); the cell with the smallest `f(n) = g(n) + h(n)` is expanded next.
-- The open list is a binary heap (`heapq`) with entries `(f, h, index)`, so ties on `f` are broken in favour of the smaller `h`.
-- A cell has three marks: never seen, open (frontier), closed (expanded). Cheaper routes found later push a new heap entry, and outdated entries are skipped when popped (lazy deletion).
-- The search stops when the goal is popped; the path is rebuilt by following parent pointers back to the start.
-- If the heap empties first, the status is `NO_PATH`.
+## Features
 
-## Implementation details
-- **Language / libraries:** Python 3, NumPy, Matplotlib, Tkinter (GUI only), Pillow (GIF export only)
-- **Environment:** square grid, random obstacles with chosen density and seed, optional "guarantee path" that opens the fewest obstacles needed to make the map solvable
-- **Movement model and heuristic** (selected together by `--heuristic`):
+- **Two movement modes:** 4-way with the Manhattan heuristic, and 8-way (diagonal cost √2) with the Octile heuristic. Diagonal moves never cut a corner.
+- **Correct and optimal:** g(n) is the cost from the start, h(n) ignores obstacles, f(n) = g(n) + h(n). The open list is a binary heap ordered by (f, h) with lazy deletion, plus a closed set and parent pointers.
+- **Map tools:** random obstacles (density 0–60%), optional integer seed for reproducible maps, k × k brush (k = 1 to 51), movable start and goal, and a *Guarantee path* option that opens the fewest obstacles needed (0-1 BFS).
+- **Clear result:** the goal is either reached ("PATH FOUND") or the search ends with "NO PATH EXISTS".
+- **Live GUI:** dark Tkinter window with a Matplotlib map showing free, obstacle, open, explored, current, path, start and goal cells; f-values inside cells up to 20 × 20; a robot marker that walks the final path; a cell inspector (f, g, h).
+- **Metrics:** nodes expanded, path cost, path length, open-set size, discovered nodes and search time (timed inside the search only), plus a table of recent runs.
+- **Command-line mode:** run without a display, compare the two heuristics, and export a PNG or GIF.
 
-  | Option | Moves | Step cost | Heuristic |
-  |---|---|---|---|
-  | `manhattan` | 4-way | 1 | Manhattan distance |
-  | `octile` | 8-way | 1 or √2 | Octile distance |
+## Screenshots
 
-- Diagonal moves are not allowed to cut corners between two blocked cells.
-- Cells are stored as flat indices in plain lists, so the hot loop avoids NumPy scalars; this keeps 500 × 500 maps practical in pure Python.
+**Search in progress (20 × 20, f-values shown)**
 
-## Demo
-| Manhattan (4-way) | Octile (8-way) |
-|---|---|
-| ![Manhattan](images/demo_manhattan.png) | ![Octile](images/demo_octile.png) |
+![A* search in progress](images/01_running_20x20.png)
 
-Blue = explored, yellow = frontier, purple line = final path. Both images use the same map (30 × 30, 25 % obstacles, seed 1).
+**Path found on a 500 × 500 map (20% obstacles)**
 
-## How to run
+![A* path found, 500 x 500](images/04_path_found_500x500_20.png)
+
+**No path exists (500 × 500, 35% obstacles)**
+
+![A* no path exists](images/03_no_path_500x500_35.png)
+
+**Search repeated from scratch after a brush edit (500 × 500)**
+
+![A* after a map edit](images/05_after_edit_500x500_20.png)
+
+## Requirements
+
+- Python 3
+- `numpy`, `matplotlib`
+- Tkinter (included with most Python installs; on Linux: `sudo apt install python3-tk`)
+
 ```bash
-pip install -r ../requirements.txt
-
-# GUI (needs a desktop display)
-python a_star.py
-
-# Headless run, saves a picture
-python a_star.py --headless --size 30 --density 25 --seed 1 --guarantee-path --heuristic octile --png images/demo_octile.png
-
-# Animated GIF of the search
-python a_star.py --headless --size 30 --density 25 --seed 1 --guarantee-path --gif images/search.gif
-
-# Benchmark over 20 random maps
-python a_star.py --benchmark 20 --size 100 --density 25 --seed 1 --guarantee-path
+pip install numpy matplotlib
 ```
 
-## Results / observations
-Seed 1, 30 × 30, 25 % obstacles, path guaranteed:
+## Run
 
-| Mode | Path cost | Cells expanded | Search time |
-|---|---|---|---|
-| Manhattan (4-way) | 58.00 | 131 | 0.26 ms |
-| Octile (8-way) | 48.04 | 230 | 0.46 ms |
+```bash
+python A_star.py                    # open the GUI
+python A_star.py --headless         # run without a display
+python A_star.py --benchmark        # compare Manhattan and Octile on many random grids
+python A_star.py --png              # save a PNG of the result
+python A_star.py --gif              # save an animated GIF
+python A_star.py --guarantee-path   # open the fewest obstacles so a route exists
+```
 
-Benchmark, 100 × 100, 25 % obstacles, 20 maps (all solved):
+## Using the GUI
 
-| Mode | Avg cost | Avg expanded | Avg time |
-|---|---|---|---|
-| Manhattan (4-way) | 198.70 | 1198.8 | 1.63 ms |
-| Octile (8-way) | 166.89 | 3354.6 | 6.31 ms |
+| Control | What it does |
+|---|---|
+| **Run / Pause / Step / Instant** | Animate the search, pause it, expand one node, or finish at once |
+| **Restart / Clear / Random** | Reset the search, remove all obstacles, or generate a new random map |
+| **Apply Grid Size** | Rebuild the grid after changing the size slider or typing a size |
+| **Sliders** | Grid size, obstacle density and animation speed |
+| **Heuristic** | Manhattan (4-way) or Octile (8-way) |
+| **Click mode** | Place/Remove obstacles (with brush), set Start, set Goal, or Inspect a cell |
+| **Seed / Brush / Guarantee path** | Reproducible maps, brush size, and the 0-1 BFS route guarantee |
 
-- 8-way movement gives shorter paths but expands more cells, because each cell has twice as many neighbours and many more ties in `f`.
-- This is **not** a pure heuristic comparison: the `--heuristic` flag changes the movement model as well as the heuristic, so the two rows solve slightly different problems.
-- Timings depend on the machine; the costs and expansion counts are reproducible with the same seed.
-- On a large grid a route stops existing near the percolation threshold (about 40 % obstacles), so "No path" can be the correct answer. Use `--guarantee-path` to avoid it.
+## Example results
 
-## Limitations & possible improvements
-- Plans once on a static map. If an obstacle changes, it must search again from scratch. See [`../d-star-lite`](../d-star-lite) for incremental replanning.
-- Pure Python, so large maps are slower than a C++ implementation would be.
-- Only two heuristics. Adding Euclidean, Chebyshev, or weighted A* would allow a real heuristic comparison.
-- No automated tests yet (for example comparing path cost with Dijkstra on random maps).
+Manhattan heuristic, start (0,0), goal (n−1, n−1). Each run uses a new random map (seed left empty), so single-run values vary.
+
+| Grid | Density | Result | Nodes expanded | Path cost | Cells | Search time |
+|---|---|---|---|---|---|---|
+| 20 × 20 | 20% | Path found | 52 | 38 | 39 | 2.7 ms |
+| 500 × 500 | 20% | Path found | 16,520 | 998 | 999 | 181.5 ms |
+| 500 × 500 | 35% | No path | 153,419 | – | – | 1.93 s |
+
+Expansion counts are the reliable measure; times depend on the computer.
+
+## Project files
+
+```
+a-star/
+├── A_star.py        # Grid, A* search, rendering, Tkinter GUI, command-line mode
+├── README.md
+└── images/          # screenshots used in this README (5 files)
+```
+
+## See also
+
+[D* Lite visualizer](../d-star-lite): the incremental version that repairs its plan when the map changes. It builds the same maps from the same size, density and seed.
