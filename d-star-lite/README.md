@@ -1,73 +1,97 @@
-# D* Lite Path Planning
+# D* Lite Pathfinding Visualizer
 
-Incremental replanning on a 2D grid (up to 500 × 500) with a Tkinter + Matplotlib desktop app. Obstacles can be added or removed while a simulated robot is moving, and the planner repairs its previous solution instead of starting over.
+An interactive Python tool that plans and **replans** with the **D\* Lite** algorithm on a square occupancy grid, from 5 × 5 up to 500 × 500 cells. When obstacles appear or disappear, it repairs only the cells that became inconsistent instead of searching again from scratch. It is part of the *Intelligent Systems Lab* (Lab 1, Grid Path Planning with A\* and D\* Lite) at the University of Engineering & Technology, Lahore.
 
-## Overview
-A* must restart from scratch whenever the map changes. D* Lite (Koenig & Likhachev, 2002) is built for the case where the robot discovers new obstacles while driving to the goal. It reuses the work already done and only fixes the cells whose cost-to-goal is affected by the change.
+![D* Lite replanning on a 20 × 20 grid](images/02_replan_20x20.png)
 
-## How it works
-- The search runs **backward from the goal** toward the robot, so cost-to-goal values stay valid while the robot moves.
-- Each cell keeps two values: `g(s)`, the best known cost-to-goal, and `rhs(s)`, a one-step lookahead: the minimum over neighbours of `c(s, s') + g(s')`.
-- A cell is **consistent** when `g = rhs`. Only inconsistent cells wait in the priority queue.
-- Priority key: `[min(g, rhs) + h(s_start, s) + k_m ; min(g, rhs)]`. The term `k_m` accumulates the robot's movement so old queue entries stay comparable without re-sorting the queue.
-- Each expanded cell is either **over-consistent** (`g > rhs`: a cheaper route appeared, so `g` is lowered) or **under-consistent** (`g < rhs`: an old cost is no longer valid, so `g` is reset to ∞ and the neighbours are updated).
-- The loop runs while the top key is smaller than the robot's key, or while the robot's cell is inconsistent.
-- When a map edit happens, only the changed cells and their neighbours are updated (`notify_edges_changed`), then the loop repairs the rest.
+## Features
 
-## Implementation details
-- **Language / libraries:** Python 3, NumPy, Matplotlib, Tkinter
-- **Environment:** square grid, random obstacles (density + seed), optional "guarantee path"; the same seed, density and size give the **same map as the A\* folder**, so the two planners can be compared fairly
-- **Movement and heuristic:** 4-way with Manhattan, or 8-way with octile (√2 diagonal cost); no corner cutting
-- **Priority queue:** `heapq` with lazy deletion (stale entries are skipped). Keys are rounded and compared with a tolerance (`EPS = 1e-9`) because octile costs contain √2 and floating-point rounding would otherwise break ties
-- **Time tracking:** the code separately records initial planning time and replanning time
-- **GUI tools:** place or remove obstacles with a brush, move start and goal, step through expansions, show `g` and `rhs` values on small maps
+- **Incremental replanning:** searches backward from the goal and keeps g(n) and rhs(n) for every cell. Only inconsistent cells (g ≠ rhs) wait in the priority queue, ordered by the key [min(g, rhs) + h(start, n) + km ; min(g, rhs)].
+- **Robot movement:** *Step Robot* moves the robot one cell along the path; km is updated so older keys stay valid.
+- **Live editing:** place or remove obstacles with a k × k brush (k = 1 to 51). One click or one brush stroke counts as one replan.
+- **Two movement modes:** 4-way Manhattan and 8-way Octile (diagonal cost √2, no corner cutting).
+- **Map tools:** random obstacles (density 0–60%), optional integer seed (the same size, density and seed give the same map as the A\* program), movable start and goal, and a *Guarantee path* option.
+- **Clear result:** "PATH FOUND" or "NO PATH EXISTS".
+- **Live GUI:** dark Tkinter window with a Matplotlib map showing consistent, over-consistent (g > rhs), under-consistent (g < rhs), expanding, affected-by-edit, path, robot and goal cells; g and rhs numbers inside cells up to 20 × 20; a cell inspector (g, rhs, key).
+- **Metrics:** vertices expanded, path cost, replans, queue size, cells affected by the last edit and replan time. The recent-runs table reports initial-planning time and replanning time separately.
 
-## Demo
-![D* Lite after replanning](images/demo_replan.png)
+## Screenshots
 
-30 × 30 map, 25 % obstacles, seed 1. The path was planned, then a cell in the middle of it was blocked and the planner repaired the solution. Blue = explored, yellow = frontier, pink = region touched by the last edit.
+**Initial plan on an obstacle-free 20 × 20 map (g and rhs shown)**
 
-## How to run
+![D* Lite initial plan](images/01_initial_plan_20x20.png)
+
+**Initial plan on a 500 × 500 map (20% obstacles)**
+
+![D* Lite initial plan, 500 x 500](images/04_initial_plan_500x500_20.png)
+
+**Replan after three edits, the last with brush 11 (500 × 500)**
+
+![D* Lite replan, 500 x 500](images/05_replan_500x500_20.png)
+
+**No path exists: the goal is walled in (500 × 500, 35% obstacles)**
+
+![D* Lite no path exists](images/03_no_path_500x500_35.png)
+
+## Requirements
+
+- Python 3 and a desktop display (this program is GUI only)
+- `numpy`, `matplotlib`
+- Tkinter (included with most Python installs; on Linux: `sudo apt install python3-tk`)
+
 ```bash
-pip install -r ../requirements.txt
-python d_star_lite.py          # needs a desktop display + Tkinter
+pip install numpy matplotlib
 ```
 
-Use as a library (no window needed):
-```python
-import d_star_lite as d
+## Run
 
-grid = d.Grid(30)
-grid.regenerate_random(0.25, 1, True)        # density, seed, guarantee path
-
-planner = d.DStarLite(grid, diagonal=False)
-planner.run()                                 # initial plan
-print(planner.expanded, planner.path_cost)
-
-cell = planner.path[len(planner.path) // 2]   # block a cell on the path
-grid.toggle_obstacle(cell)
-planner.notify_edges_changed([cell])
-planner.run()                                 # repair only what changed
+```bash
+python dstar_lite.py
 ```
 
-## Results / observations
-Single example, 30 × 30, seed 1, 25 % obstacles, 4-way:
+## Using the GUI
 
-| Step | Cells expanded | Path cost |
+| Control | What it does |
+|---|---|
+| **Plan / Pause / Step / Instant** | Run the initial plan or a repair with animation, pause it, expand one vertex, or finish at once |
+| **Step Robot** | Move the robot one cell along the current path |
+| **Restart / Clear / Random** | Reset the search, remove all obstacles, or generate a new random map |
+| **Apply Grid Size** | Rebuild the grid after changing the size |
+| **Click mode** | Place/Remove obstacles (each edit triggers one replan), set Start, set Goal, or Inspect a cell |
+| **Heuristic / Seed / Brush / Guarantee path** | Manhattan or Octile, reproducible maps, brush size, route guarantee |
+
+## Example results
+
+Manhattan heuristic, start (0,0), goal (n−1, n−1). Each run uses a new random map (seed left empty), so single-run values vary.
+
+| Grid | Phase | Result | Vertices expanded | Path cost | Time |
+|---|---|---|---|---|---|
+| 20 × 20 (0% obstacles) | Initial plan | Path found | 400 | 38 | 21.3 ms |
+| 20 × 20 | Replan after 1 obstacle | Path found | 12 | 38 | 0.5 ms |
+| 500 × 500 (35%) | Initial plan | No path | 2 | – | 0.1 ms |
+| 500 × 500 (20%) | Initial plan | Path found | 103,862 | 998 | 4.12 s |
+| 500 × 500 (20%) | Last replan (brush 11) | Path found | 220 | 998 | 5.2 ms |
+
+### A\* restart or D\* Lite replan?
+
+On 500 × 500 maps with 20% obstacles, after a map change:
+
+| Method | Nodes expanded | Search time |
 |---|---|---|
-| Initial plan | 350 | 58.0 |
-| After blocking one cell on the path | 2 more | 58.0 |
+| A\* repeated from scratch | 16,439 | 76.4 ms |
+| D\* Lite replan | 220 | 5.2 ms |
 
-- The repair needed 2 expansions, against 350 for the initial plan. This is the point of D* Lite: a small change costs a small amount of work.
-- This is one hand-picked edit, not a benchmark. How much is saved depends on where the change happens relative to the robot and the goal.
-- The initial plan (350 expansions) is larger than A* on the same map (131 expansions). D* Lite is not designed to beat A* on a single plan; its advantage only appears when the map changes afterwards.
+D\* Lite pays more for the first plan (103,862 expansions against 16,520 for A\*), and wins when the map keeps changing: it uses fewer expansions in total after about 5 to 6 changes.
 
-## Limitations & possible improvements
-- GUI only: there is no command-line or headless mode like the A* folder has, and demo images had to be generated from the library API.
-- Sensor model is not simulated: the robot is told about changes directly instead of discovering them within a sensing radius.
-- Edge costs are binary (free or blocked); varying terrain costs are not supported.
-- Pure Python, so very large maps are slow.
-- No automated tests yet (for example, checking the repaired path cost against a fresh A* run after every edit).
+## Project files
 
-## Reference
-S. Koenig and M. Likhachev, "D* Lite," *Proceedings of the AAAI Conference on Artificial Intelligence*, 2002.
+```
+d-star-lite/
+├── dstar_lite.py    # Grid, D* Lite search, rendering, Tkinter GUI
+├── README.md
+└── images/          # screenshots used in this README (5 files)
+```
+
+## See also
+
+[A\* visualizer](../a-star): the non-incremental version for maps that do not change.
