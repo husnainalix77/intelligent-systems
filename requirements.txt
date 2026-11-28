@@ -1,0 +1,3 @@
+numpy
+matplotlib
+Pillow   # only needed to save GIF animations (A* --gif)
