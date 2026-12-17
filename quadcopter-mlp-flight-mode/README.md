@@ -125,7 +125,6 @@ Run the file to open a window with these tabs: *Data & split*, *Learning curves*
 
 | | |
 |---|---|
-| ![Network settings](images/06_app_network_settings.png) | ![Training controls](images/07_app_training_controls.png) |
 | *Network settings: hidden width, optional MLP-3, the logistic regression + \|r\| extension and a custom network.* | *Training settings and run controls. "Evaluate on TEST (once)" is greyed out before training and locks after a single use.* |
 
 The screenshots above are from the application itself. The other figures in this README were produced with the same functions the application uses (data generator, training, metrics), run without the window, so their styling differs from the application's own plots.
